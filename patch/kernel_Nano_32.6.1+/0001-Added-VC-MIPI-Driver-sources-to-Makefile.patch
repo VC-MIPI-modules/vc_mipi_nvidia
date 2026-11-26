@@ -4,18 +4,19 @@ Date: Tue, 26 Nov 2024 16:22:45 +0100
 Subject: [PATCH] Added VC MIPI Driver sources to Makefile.
 
 ---
- kernel/nvidia/drivers/media/i2c/Makefile | 1 +
- 1 file changed, 1 insertion(+)
+ kernel/nvidia/drivers/media/i2c/Makefile | 2 ++
+ 1 file changed, 2 insertions(+)
 
 diff --git a/kernel/nvidia/drivers/media/i2c/Makefile b/kernel/nvidia/drivers/media/i2c/Makefile
 index c6d34e8..579d3f6 100644
 --- a/kernel/nvidia/drivers/media/i2c/Makefile
 +++ b/kernel/nvidia/drivers/media/i2c/Makefile
-@@ -13,6 +13,7 @@ obj-$(CONFIG_VIDEO_IMX318) += imx318.o
+@@ -13,6 +13,8 @@ obj-$(CONFIG_VIDEO_IMX318) += imx318.o
  obj-$(CONFIG_VIDEO_LC898212) += lc898212.o
  obj-$(CONFIG_VIDEO_OV5693) += ov5693.o
  obj-$(CONFIG_VIDEO_OV9281) += ov9281.o
-+obj-$(CONFIG_VIDEO_OV9281) += vc_mipi_camera.o vc_mipi_core.o vc_mipi_modules.o
++obj-$(CONFIG_VIDEO_OV9281) += vc_mipi.o
++vc_mipi-objs := vc_mipi_camera.o vc_mipi_core.o vc_mipi_modules.o
  obj-$(CONFIG_VIDEO_OV10823) += ov10823.o
  obj-$(CONFIG_VIDEO_OV23850) += ov23850.o
  obj-$(CONFIG_I2C_IOEXPANDER_PCA9570) += pca9570.o
