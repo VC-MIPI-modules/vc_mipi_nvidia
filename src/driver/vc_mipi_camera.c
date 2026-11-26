@@ -31,6 +31,7 @@ typedef struct dt_binning_mode {
 struct vc_nv_device {
         struct vc_cam cam;
         struct dt_binning_mode dt_binning_modes[MAX_NUM_SENSOR_MODES];
+        __u64 pix_clk_warned;   // pixel rate of the last pix_clk_hz warning (warn once per value)
 };
 
 static struct dt_binning_mode *vc_dt_binning(struct vc_cam *cam, int mode_idx)
@@ -328,6 +329,40 @@ void vc_update_tegra_controls(struct tegracam_device *tc_dev)
         }
 }
 
+// Compares the device tree pix_clk_hz of the sensor mode in use with the pixel rate on the CSI-2
+// link of the module mode (core: lane data rate in the module ROM * lanes / bits per pixel).
+// The device tree value is not changed, a difference is only reported.
+static void vc_check_pix_clk(struct tegracam_device *tc_dev)
+{
+        struct vc_cam *cam = tegracam_to_cam(tc_dev);
+        struct vc_nv_device *nv = container_of(cam, struct vc_nv_device, cam);
+        struct device *dev = vc_core_get_sen_device(cam);
+        struct tegra_channel *chan = get_tegra_channel(tc_dev);
+        int mode_idx = (chan != NULL && chan->bypass) ? tc_dev->s_data->sensor_mode_id : 0;
+        struct sensor_mode_properties *mode = tegracam_to_mode(tc_dev, mode_idx);
+        __u64 pixel_rate = vc_core_get_pixel_rate(cam);
+        __u64 pix_clk_hz = 0;
+
+        if (mode == NULL || pixel_rate == 0)
+                return;
+
+        pix_clk_hz = mode->signal_properties.pixel_clock.val;
+        if (pix_clk_hz == pixel_rate) {
+                vc_info(dev, "%s(): mode%d pix_clk_hz = %llu Hz matches the sensor pixel rate\n",
+                        __FUNCTION__, mode_idx, pix_clk_hz);
+                return;
+        }
+        if (nv->pix_clk_warned == pixel_rate)
+                return;
+        nv->pix_clk_warned = pixel_rate;
+
+        vc_warn(dev, "%s(): Device tree mode%d pix_clk_hz = \"%llu\" differs from the sensor pixel rate "
+                "%llu Hz (lane data rate %u bit/s x %u lanes / %u bit). For the ISP path set "
+                "pix_clk_hz = \"%llu\" in the device tree.\n", __FUNCTION__, mode_idx, pix_clk_hz,
+                pixel_rate, (__u32)vc_core_get_lane_datarate(cam), vc_core_get_num_lanes(cam),
+                vc_core_get_bit_depth(vc_core_mbus_code_to_format(vc_core_get_format(cam))), pixel_rate);
+}
+
 static int vc_set_mode(struct tegracam_device *tc_dev)
 {
         struct vc_cam *cam = tegracam_to_cam(tc_dev);
@@ -356,6 +391,7 @@ static int vc_set_mode(struct tegracam_device *tc_dev)
         state->frame.height = height;
         vc_update_tegra_image_size(tc_dev, tegra_width, tegra_height, tegra_line_length);
         vc_update_tegra_controls(tc_dev);
+        vc_check_pix_clk(tc_dev);
 
         return ret;
 }
