@@ -8,7 +8,7 @@
 #include "vc_mipi_core.h"
 #include "vc_mipi_modules.h"
 
-#define VERSION "0.21.0"
+#define VERSION_CAMERA "0.21.0"
 // #define VC_CTRL_VALUE
 
 //prototypes
@@ -20,6 +20,27 @@ void vc_update_tegra_image_size(struct tegracam_device *tc_dev, __u32 width, __u
 void vc_update_tegra_controls(struct tegracam_device *tc_dev);
 int vc_init_frmfmt(struct device *dev, struct vc_cam *cam);
 void vc_init_tegra_controls(struct tegracam_device *tc_dev);
+
+// Binning mode of a device tree sensor mode (optional property "binning_mode")
+typedef struct dt_binning_mode {
+        __u32 binning_mode;
+        bool  mode_set;
+} dt_binning_mode;
+
+// Driver data: the core camera and the binning modes of the device tree sensor modes
+struct vc_nv_device {
+        struct vc_cam cam;
+        struct dt_binning_mode dt_binning_modes[MAX_NUM_SENSOR_MODES];
+};
+
+static struct dt_binning_mode *vc_dt_binning(struct vc_cam *cam, int mode_idx)
+{
+        static struct dt_binning_mode none;
+
+        if (mode_idx < 0 || mode_idx >= MAX_NUM_SENSOR_MODES)
+                return &none;
+        return &container_of(cam, struct vc_nv_device, cam)->dt_binning_modes[mode_idx];
+}
 
 static inline struct media_pad *vc_remote_pad(const struct media_pad *pad)
 {
@@ -107,8 +128,6 @@ struct tegra_channel *get_tegra_channel(struct tegracam_device *tc_dev)
 void vc_update_image_size_from_mode(struct tegracam_device *tc_dev,  __u32 *left, __u32 *top, __u32 *width, __u32 *height)
 {
         struct vc_cam *cam = tegracam_to_cam(tc_dev);
-        struct vc_ctrl *ctrl = NULL;
-        
         struct device *dev = vc_core_get_sen_device(cam);
         struct sensor_mode_properties *mode = NULL;
         struct sensor_image_properties *image = NULL;
@@ -142,22 +161,12 @@ void vc_update_image_size_from_mode(struct tegracam_device *tc_dev,  __u32 *left
                 vc_notice(dev, "%s(): Update image size from mode%u (l: %u, t: %u, w: %u, h: %u)\n",
                         __FUNCTION__, mode_idx, *left, *top, *width, *height);
 
-                if (NULL == cam) {
-                        vc_err(dev, "%s(): Could not get cam device!\n", __FUNCTION__);
-                        return;
-                }
-
-                ctrl = &cam->ctrl;
-                if (NULL == ctrl) {
-                        vc_err(dev, "%s(): Could not get control!\n", __FUNCTION__);
-                        return;
-                }
-
                 if (isp_active) {
-                        if (ctrl->dt_binning_modes[mode_idx].mode_set) {
+                        struct dt_binning_mode *dt = vc_dt_binning(cam, mode_idx);
+                        if (dt->mode_set) {
                                 vc_notice(dev, "%s(): Using binning_mode=%d from device tree mode%u \n",
-                                __FUNCTION__, ctrl->dt_binning_modes[mode_idx].binning_mode, mode_idx);
-                                vc_sen_set_binning_mode(cam, ctrl->dt_binning_modes[mode_idx].binning_mode);
+                                __FUNCTION__, dt->binning_mode, mode_idx);
+                                vc_core_set_binning_mode(cam, dt->binning_mode);
                         }
                 }
         }
@@ -387,16 +396,23 @@ static int vc_set_gain(struct tegracam_device *tc_dev, __s64 val)
         struct vc_cam *cam = tegracam_to_cam(tc_dev);
         struct sensor_mode_properties *mode = tegracam_to_mode(tc_dev, 0);
         struct sensor_control_properties *control;
-        int gain = 0;
+        __s64 range = 0;
+        __s64 gain_mdB = 0;
 
         if (mode != NULL) {
                 control = &mode->control_properties;
 
-                gain =  ((cam->ctrl.gain.max - cam->ctrl.gain.min)*val) /
-                        (control->max_gain_val - control->min_gain_val) 
-                        + cam->ctrl.gain.min;
+                // The tegra gain range (device tree min_gain_val .. max_gain_val) is mapped
+                // linearly onto the analog gain range in mdB (= the register range of the Sony
+                // sensors with 0.1 dB steps, as in driver versions up to 0.21.0)
+                range = control->max_gain_val - control->min_gain_val;
+                if (range <= 0)
+                        return -EINVAL;
+                gain_mdB = div64_s64((__s64)cam->ctrl.again.max_mdB * (val - control->min_gain_val), range);
+                if (gain_mdB < 0)
+                        gain_mdB = 0;
 
-                return vc_sen_set_gain(cam, gain);
+                return vc_sen_set_gain(cam, gain_mdB, true);
         }
 
         return -EINVAL;
@@ -448,7 +464,7 @@ static int vc_set_single_trigger(struct tegracam_device *tc_dev, bool val)
 static int vc_set_binning_mode(struct tegracam_device *tc_dev, __s64 val)
 {
         struct vc_cam *cam = tegracam_to_cam(tc_dev);
-        return vc_sen_set_binning_mode(cam, val);
+        return vc_core_set_binning_mode(cam, val);
 }
 
 __u32 g_sleepR = 0;
@@ -483,20 +499,12 @@ static int vc_set_value(struct tegracam_device *tc_dev, __s64 val)
         }
         if (50000 <= val && val < 60000) {
                 __u32 gain = val - 50000;
-                vc_sen_set_gain(cam, gain);
-                vc_notice(dev, "%s(): Set testing gain = %u", __FUNCTION__, gain);
-        }
-        if (60000 <= val && val < 70000) {
-                __u32 shs_min = val - 60000;
-                cam->ctrl.vmax.min = shs_min;
-                vc_sen_set_exposure(cam, cam->state.exposure);
-                vc_core_update_controls(cam);
-                vc_core_print_debug(cam);
-                vc_notice(dev, "%s(): Set testing shs_min = %u", __FUNCTION__, shs_min);
+                vc_sen_set_gain(cam, gain, true);
+                vc_notice(dev, "%s(): Set testing gain = %u mdB", __FUNCTION__, gain);
         }
         if (70000 <= val && val < 80000) {
                 __u32 vmax = val - 70000;
-                cam->ctrl.vmax.def = vmax;
+                vc_core_set_vmax_overwrite(cam, vmax);
                 vc_sen_set_exposure(cam, cam->state.exposure);
                 vc_core_update_controls(cam);
                 vc_core_print_debug(cam);
@@ -522,7 +530,6 @@ static int vc_set_value(struct tegracam_device *tc_dev, __s64 val)
 static int vc_start_streaming(struct tegracam_device *tc_dev)
 {
         struct vc_cam *cam = tegracam_to_cam(tc_dev);
-        int reset;
         int sleepR = 200;
         int sleepS = 200; 
         int ret = 0;
@@ -544,17 +551,9 @@ static int vc_start_streaming(struct tegracam_device *tc_dev)
         if (g_sleepS != 0) {
                 sleepS = g_sleepS;
         }
-        ret  = vc_mod_set_mode(cam, &reset);
-        if (!ret && reset) {
-                usleep_range(1000*sleepR, 1000*sleepR);
-        }
-        ret |= vc_sen_set_roi(cam);
-        ret |= vc_sen_set_exposure(cam, cam->state.exposure);
-        if (!ret && reset) {
-                ret |= vc_sen_set_gain(cam, cam->state.gain);
-                ret |= vc_sen_set_blacklevel(cam, cam->state.blacklevel);
-        }
-        ret |= vc_sen_start_stream(cam);
+        // Module mode (waits sleepR after a module reset), ROI, gain, exposure, sensor start, trigger
+        cam->reset_delay_ms = sleepR;
+        ret = vc_sen_start_stream(cam);
         // ****************************************************************************************
         // NOTE: On some camera modules (e.g. IMX183, IMX273) the second and/or third image is 
         //       black if here isn't a sleep.
@@ -564,7 +563,6 @@ static int vc_start_streaming(struct tegracam_device *tc_dev)
                 default: break;
         }
 
-        cam->state.former_binning_mode = cam->state.binning_mode;
         return ret;
 }
 
@@ -590,6 +588,7 @@ static int vc_ready_to_stream(struct tegracam_device *tc_dev)
         struct sensor_mode_properties *mode = NULL;
         struct sensor_image_properties *image = NULL;
         int w_tmp = 0, h_tmp = 0, b_tmp = 0;
+        __u8 h_scale = 1, v_scale = 1;
         int mode_idx = 0;
         bool isp_active = false;
 
@@ -622,29 +621,31 @@ static int vc_ready_to_stream(struct tegracam_device *tc_dev)
                 return -1;
         }
 
-        if (isp_active) {
-                if (ctrl->dt_binning_modes[s_data->sensor_mode_id].mode_set) {
-                        b_tmp = ctrl->dt_binning_modes[s_data->sensor_mode_id].binning_mode;
-                } else {
-                        b_tmp = cam->state.binning_mode;
-                }
-        } else {
-                b_tmp = cam->state.binning_mode;
+        b_tmp = cam->state.binning_mode;
+        if (isp_active && vc_dt_binning(cam, s_data->sensor_mode_id)->mode_set) {
+                b_tmp = vc_dt_binning(cam, s_data->sensor_mode_id)->binning_mode;
+        }
+        if (b_tmp != cam->state.binning_mode) {
+                ret = vc_core_set_binning_mode(cam, b_tmp);
+                if (ret)
+                        return -EINVAL;
         }
 
-        if (0 < ctrl->binnings[b_tmp].h_factor) {
-                w_tmp = image->width * ctrl->binnings[b_tmp].h_factor;
+        // Binning scale of the selected mode (mode table of the core)
+        vc_core_get_binning_scale(cam, &h_scale, &v_scale);
+        if (1 < h_scale) {
+                w_tmp = image->width * h_scale;
                 if (cam->ctrl.frame.width < w_tmp) {
                         vc_err(dev, "%s(): Could not start stream: width (%d x %d = %d) exceeds maximum width (%d) \n", __FUNCTION__, 
-                        image->width, ctrl->binnings[b_tmp].h_factor, w_tmp, cam->ctrl.frame.width);
+                        image->width, h_scale, w_tmp, cam->ctrl.frame.width);
                         return -EINVAL;
                 }
         }
-        if (0 < ctrl->binnings[b_tmp].v_factor) {
-                h_tmp = image->height * ctrl->binnings[b_tmp].v_factor;
+        if (1 < v_scale) {
+                h_tmp = image->height * v_scale;
                 if (cam->ctrl.frame.height < h_tmp) {
                         vc_err(dev, "%s(): Could not start stream: height (%d x %d = %d) exceeds maximum height (%d) \n", __FUNCTION__, 
-                        image->height, ctrl->binnings[b_tmp].v_factor, h_tmp, cam->ctrl.frame.height);
+                        image->height, v_scale, h_tmp, cam->ctrl.frame.height);
                         return -EINVAL;
                 }
         }
@@ -778,7 +779,6 @@ static void vc_init_io(struct device *dev, struct vc_cam *cam)
 
 static void vc_init_binning(struct device *dev, struct vc_cam *cam)
 {
-        struct vc_ctrl *ctrl = &cam->ctrl;
         struct device_node *np = dev->of_node;
         struct device_node *node_tmp = NULL;
         char temp_str[OF_MAX_STR_LEN];
@@ -798,13 +798,13 @@ static void vc_init_binning(struct device *dev, struct vc_cam *cam)
 
                 // The binning_mode info is optional, so there is no problem
                 // when it is missing.
-                err = read_property_u32(node_tmp, "binning_mode", 10, &ctrl->dt_binning_modes[i].binning_mode);
+                err = read_property_u32(node_tmp, "binning_mode", 10, &vc_dt_binning(cam, i)->binning_mode);
                 if (err) {
                         vc_dbg(dev, "%s(): Unable to read binning_mode from device tree mode%d!\n", __FUNCTION__, i);
                         continue;
                 }
 
-                ctrl->dt_binning_modes[i].mode_set = true;
+                vc_dt_binning(cam, i)->mode_set = true;
         }
 }
 
@@ -925,28 +925,22 @@ static int vc_probe(struct i2c_client *client)
 static int vc_probe(struct i2c_client *client, const struct i2c_device_id *id)
 #endif
 {
+        struct vc_nv_device *nv;
         // --------------------------------------------------------------------
         // NOTE: Don't modify this lines of code. It will cause a kernel crash.
         // "Unable to handle kernel paging request at virtual address 7dabb7951ec6f65c"
         struct device *dev = &client->dev;
         struct vc_cam *cam;
         struct tegracam_device *tc_dev;
-        struct dt_binning_mode *dt_binning_modes = NULL;
         int ret;
 
-        vc_notice(dev, "%s(): Probing UNIVERSAL VC MIPI Driver (v%s)\n", __func__, VERSION);
+        vc_notice(dev, "%s(): Probing UNIVERSAL VC MIPI Driver (v%s, core v%s)\n", __func__, VERSION_CAMERA, VERSION);
         // --------------------------------------------------------------------
 
-        cam = devm_kzalloc(dev, sizeof(struct vc_cam), GFP_KERNEL);
-        if (!cam)
+        nv = devm_kzalloc(dev, sizeof(struct vc_nv_device), GFP_KERNEL);
+        if (!nv)
                 return -ENOMEM;
-
-        dt_binning_modes = devm_kzalloc(dev, (MAX_NUM_SENSOR_MODES * sizeof(struct dt_binning_mode)), GFP_KERNEL);
-        if (NULL == dt_binning_modes) {
-                return -ENOMEM;
-        }
-
-        cam->ctrl.dt_binning_modes = &dt_binning_modes[0];
+        cam = &nv->cam;
 
         tc_dev = devm_kzalloc(dev, sizeof(struct tegracam_device), GFP_KERNEL);
         if (!tc_dev)
@@ -1064,7 +1058,8 @@ static struct i2c_driver vc_i2c_driver = {
 };
 module_i2c_driver(vc_i2c_driver);
 
-MODULE_VERSION(VERSION);
+MODULE_VERSION(VERSION_CAMERA);
+MODULE_INFO(core_version, VERSION);
 MODULE_DESCRIPTION("Vision Components GmbH - VC MIPI NVIDIA driver");
 MODULE_AUTHOR("Peter Martienssen, Liquify Consulting <peter.martienssen@liquify-consulting.de>");
 MODULE_LICENSE("GPL v2");
