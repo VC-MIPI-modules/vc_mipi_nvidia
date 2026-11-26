@@ -76,7 +76,7 @@
 
     ```bash
     cd <working_dir>
-    git clone https://github.com/VC-MIPI-modules/vc_mipi_nvidia
+    git clone --recursive https://github.com/VC-MIPI-modules/vc_mipi_nvidia
     ```
 
 3. Start the quickstart installation process and follow the instructions.
@@ -485,7 +485,7 @@ If you have your own BSP, you have to integrate the driver into it. Please follo
    |                          |                  | Auvidea_JNX42_OrinNX/tegra234-p3767-camera-p3768-vc_mipi-dual.dts <br> => /hardware/nvidia/t23x/nv-public/overlay <br> (device tree overlay file for Jetpack 6 and 7) |
    | NVIDIA Jetson Orin AGX   | DevKit + DSADDON | Forecr_DSADDON_OrinAGX/tegra234-p3737-camera-vc_mipi-overlay.dts <br> => /hardware/nvidia/t23x/nv-public/overlay <br> (device tree overlay file for Jetpack 6 and 7) |
 
-3. Copy all driver files from folder **src/driver** to either <br> 
+3. Copy all driver files from folder **src/driver** and the core files (vc_mipi_core.c/.h, vc_mipi_modules.c/.h) from the submodule **src/vc_mipi_core** to either <br> 
 **/kernel/nvidia/drivers/media/i2c** (Jetpack 5) or <br>
 **/nvidia-oot/drivers/media/i2c/vc_mipi** (Jetpack 6 and 7) <br>
 

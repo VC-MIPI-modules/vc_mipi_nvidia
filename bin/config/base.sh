@@ -7,6 +7,7 @@ TOOLCHAIN_DIR=$BUILD_DIR/toolchain
 PATCH_DIR=$WORKING_DIR/patch
 DT_CAM_DIR=$WORKING_DIR/src/devicetree
 DRIVER_DIR=$WORKING_DIR/src/driver
+CORE_DIR=$WORKING_DIR/src/vc_mipi_core
 TARGET_FILE=$BUILD_DIR/target.sh
 CONFIGURATION_FILE=$BUILD_DIR/configuration.sh
 

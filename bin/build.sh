@@ -23,6 +23,13 @@ patch_kernel() {
         mkdir -p $DRIVER_DST_DIR
         cp -Ruv $DRIVER_DIR/* $DRIVER_DST_DIR
 
+        # Core and sensor module tables (git submodule src/vc_mipi_core)
+        if [[ ! -f $CORE_DIR/vc_mipi_core.c ]]; then
+                git -C $WORKING_DIR submodule update --init src/vc_mipi_core || exit 1
+        fi
+        cp -v $CORE_DIR/vc_mipi_core.c $CORE_DIR/vc_mipi_core.h \
+               $CORE_DIR/vc_mipi_modules.c $CORE_DIR/vc_mipi_modules.h $DRIVER_DST_DIR
+
         copy_dtsi_files
 }
 
