@@ -32,6 +32,7 @@ struct vc_nv_device {
         struct vc_cam cam;
         struct dt_binning_mode dt_binning_modes[MAX_NUM_SENSOR_MODES];
         __u64 pix_clk_warned;   // pixel rate of the last pix_clk_hz warning (warn once per value)
+        bool  metadata_warned;  // embedded_metadata_height warning given
 };
 
 static struct dt_binning_mode *vc_dt_binning(struct vc_cam *cam, int mode_idx)
@@ -329,6 +330,30 @@ void vc_update_tegra_controls(struct tegracam_device *tc_dev)
         }
 }
 
+// Compares the device tree embedded_metadata_height of the sensor mode in use with the lines of
+// embedded data of the sensor (core module table). The device tree value is not changed, a
+// difference is only reported. The Jetson Nano device trees have no embedded_metadata_height.
+static void vc_check_metadata_height(struct tegracam_device *tc_dev, struct sensor_mode_properties *mode,
+        int mode_idx)
+{
+#ifndef VC_MIPI_JETSON_NANO
+        struct vc_cam *cam = tegracam_to_cam(tc_dev);
+        struct vc_nv_device *nv = container_of(cam, struct vc_nv_device, cam);
+        struct device *dev = vc_core_get_sen_device(cam);
+        __u32 lines = cam->ctrl.embedded_lines;
+
+        if (lines == EMBEDDED_LINES_UNKNOWN ||
+            mode->image_properties.embedded_metadata_height == lines || nv->metadata_warned)
+                return;
+        nv->metadata_warned = true;
+
+        vc_warn(dev, "%s(): Device tree mode%d embedded_metadata_height = \"%u\" differs from the "
+                "%u lines of embedded data of the %s. Set VC_MIPI_METADATA_H \"%u\" in the device tree.\n",
+                __FUNCTION__, mode_idx, mode->image_properties.embedded_metadata_height, lines,
+                cam->desc.sen_type, lines);
+#endif
+}
+
 // Compares the device tree pix_clk_hz of the sensor mode in use with the pixel rate on the CSI-2
 // link of the module mode (core: lane data rate in the module ROM * lanes / bits per pixel).
 // The device tree value is not changed, a difference is only reported.
@@ -343,7 +368,10 @@ static void vc_check_pix_clk(struct tegracam_device *tc_dev)
         __u64 pixel_rate = vc_core_get_pixel_rate(cam);
         __u64 pix_clk_hz = 0;
 
-        if (mode == NULL || pixel_rate == 0)
+        if (mode == NULL)
+                return;
+        vc_check_metadata_height(tc_dev, mode, mode_idx);
+        if (pixel_rate == 0)
                 return;
 
         pix_clk_hz = mode->signal_properties.pixel_clock.val;
