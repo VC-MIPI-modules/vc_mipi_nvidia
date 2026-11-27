@@ -333,6 +333,7 @@ void vc_update_tegra_controls(struct tegracam_device *tc_dev)
 // Compares the device tree embedded_metadata_height of the sensor mode in use with the lines of
 // embedded data of the sensor (core module table). The device tree value is not changed, a
 // difference is only reported. The Jetson Nano device trees have no embedded_metadata_height.
+// Only the front rows count, end rows (e.g. OG05B10) are not part of embedded_metadata_height.
 static void vc_check_metadata_height(struct tegracam_device *tc_dev, struct sensor_mode_properties *mode,
         int mode_idx)
 {
@@ -340,7 +341,7 @@ static void vc_check_metadata_height(struct tegracam_device *tc_dev, struct sens
         struct vc_cam *cam = tegracam_to_cam(tc_dev);
         struct vc_nv_device *nv = container_of(cam, struct vc_nv_device, cam);
         struct device *dev = vc_core_get_sen_device(cam);
-        __u32 lines = cam->ctrl.embedded_lines;
+        __u32 lines = cam->ctrl.embedded_lines_front;   // embedded_metadata_height: front rows only
 
         if (lines == EMBEDDED_LINES_UNKNOWN ||
             mode->image_properties.embedded_metadata_height == lines || nv->metadata_warned)
@@ -348,7 +349,7 @@ static void vc_check_metadata_height(struct tegracam_device *tc_dev, struct sens
         nv->metadata_warned = true;
 
         vc_warn(dev, "%s(): Device tree mode%d embedded_metadata_height = \"%u\" differs from the "
-                "%u lines of embedded data of the %s. Set VC_MIPI_METADATA_H \"%u\" in the device tree.\n",
+                "%u front rows of embedded data of the %s. Set VC_MIPI_METADATA_H \"%u\" in the device tree.\n",
                 __FUNCTION__, mode_idx, mode->image_properties.embedded_metadata_height, lines,
                 cam->desc.sen_type, lines);
 #endif
