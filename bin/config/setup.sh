@@ -139,6 +139,7 @@ bsps=(
 "NVIDIA L4T 35.3.1 (https://developer.nvidia.com/embedded/jetson-linux-r3531)"
 "NVIDIA L4T 35.4.1 (https://developer.nvidia.com/embedded/jetson-linux-r3541)"
 "NVIDIA L4T 35.6.0 (https://developer.nvidia.com/embedded/jetson-linux-r3560)"
+"NVIDIA L4T 35.6.5 (https://developer.nvidia.com/embedded/jetson-linux-r3565)"
 "NVIDIA L4T 36.4.3 (https://developer.nvidia.com/embedded/jetson-linux-r3643)"
 "NVIDIA L4T 36.4.4 (https://developer.nvidia.com/embedded/jetson-linux-r3644)"
 "NVIDIA L4T 36.5.0 (https://developer.nvidia.com/embedded/jetson-linux-r365)"
@@ -150,6 +151,7 @@ bsps_keys=(
 "35.3.1"
 "35.4.1"
 "35.6.0"
+"35.6.5"
 "36.4.3"
 "36.4.4"
 "36.5.0"
@@ -216,32 +218,32 @@ setup_driver() {
                 ;;
         XavierNX|XavierNXSD) 
                 choose_board 2 4 5
-                choose_bsp 1 2 3
+                choose_bsp 1 2 3 4
                 ;;
         AGXXavier)
                 choose_board 6
-                choose_bsp 1 2 3
+                choose_bsp 1 2 3 4
                 ;;
         OrinNano4GB_SD|OrinNano8GB_SD|OrinNano4GB_NVME|OrinNano8GB_NVME)
                 choose_board 3 5
-                choose_bsp 1 2 3 4 5 6 7
+                choose_bsp 1 2 3 4 5 6 7 8
                 ;;
         OrinNX8GB|OrinNX16GB)
                 choose_board 3 5
 
                 case ${board} in
                 NV_DevKit_OrinNano)
-                        choose_bsp 1 2 3 4 5 6 7
+                        choose_bsp 1 2 3 4 5 6 7 8
                         ;;
                 *)
-                        choose_bsp 1 2 3 4 5 6 7
+                        choose_bsp 1 2 3 4 5 6 7 8
                         ;;
                 esac
 
                 ;;
         OrinAGX32GB|OrinAGX64GB)
                 choose_board 7
-                choose_bsp 5 6 7
+                choose_bsp 6 7 8
                 ;;
 
         esac

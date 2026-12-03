@@ -110,7 +110,7 @@ flash_device_tree() {
                 echo "Please modify /boot/extlinux/extlinux.conf"
                 TMP_DIR=/tmp
                 case $VC_MIPI_BSP in
-                35.3.1|35.4.1|35.6.0)
+                35.3.1|35.4.1|35.6.0|35.6.5)
                         SRC_FILE=$KERNEL_OUT/arch/arm64/boot/dts/nvidia/$ORIN_DTB_FILE
                         ORIN_DTB_DIR=/boot/dtb
                         ;;

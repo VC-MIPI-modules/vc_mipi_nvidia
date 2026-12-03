@@ -30,7 +30,7 @@
 //  2,4 | IMX178, IMX183, IMX226, IMX250, IMX252, IMX273, IMX290, IMX327, IMX335, IMX392, 
 //      | IMX412, IMX415, IMX462, IMX540, IMX565, IMX566, IMX567, IMX568, IMX585, IMX900
 // -----+------------------------------------------------------------------------------------------
-#define VC_MIPI_LANES       2   // 1, 2, 4 Lanes
+#define VC_MIPI_LANES       4   // 1, 2, 4 Lanes
 // ------------------------------------------------------------------------------------------------
 //  Embedded Metadata Height
 // -----+------------------------------------------------------------------------------------------
@@ -60,20 +60,21 @@
         #define BUS_WIDTH 1
         #define NUM_LANES "1" 
         #define NUM_CSI_LANES 2
-        #define PIX_CLK_HZ "150000000"
 #endif
 #if VC_MIPI_LANES == 2
         #define BUS_WIDTH 2
         #define NUM_LANES "2" 
         #define NUM_CSI_LANES 4
-        #define PIX_CLK_HZ "300000000"
 #endif
 #if VC_MIPI_LANES == 4
         #define BUS_WIDTH 4
         #define NUM_LANES "4" 
         #define NUM_CSI_LANES 8
-        #define PIX_CLK_HZ "600000000"
 #endif
+
+// lane adjustment for cam0
+#define BUS_WIDTH_2 2
+#define NUM_LANES_2 "2" 
 
 #if VC_MIPI_CAM_1 == 1 && VC_MIPI_CAM_0 == 1
         #define VC_MIPI_CAMERAS 2
@@ -92,7 +93,7 @@
                                 reg = <0>;
                                 vc_vi_in0: endpoint {
                                         port-index = <1>;
-                                        bus-width = <BUS_WIDTH>;
+                                        bus-width = <BUS_WIDTH_2>;
                                         remote-endpoint = <&vc_csi_out0>;
                                 };
                         };
@@ -125,7 +126,7 @@
                                                 reg = <0>;
                                                 vc_csi_in0: endpoint@0 {
                                                         port-index = <1>;
-                                                        bus-width = <BUS_WIDTH>;
+                                                        bus-width = <BUS_WIDTH_2>;
                                                         remote-endpoint = <&vc_mipi_out0>;
                                                 };
                                         };
@@ -179,22 +180,22 @@
                                 use_sensor_mode_id      = "false";
                                 sensor_model            = "vc_mipi";
 
-                                num_lanes               = NUM_LANES;
+                                num_lanes               = NUM_LANES_2;
                                 trigger_mode            = "0";
                                 io_mode                 = "0";
 
                                 // ----------------------------------------------------
                                 // If you want to use GStreamer with nvarguscamerasrc
                                 // you have to adjust this settings
-                                physical_w              = "1.000";
-                                physical_h              = "1.000";
+                                physical_w              = "6.752";
+                                physical_h              = "5.655";
                                 // ----------------------------------------------------
 
                                 // This node is needed by the Tegra framework.
                                 // You don't have to change any settings if just want 
                                 // to use the V4L API.
                                 mode0 {
-                                        num_lanes                = NUM_LANES;
+                                        num_lanes                = NUM_LANES_2;
                                         tegra_sinterface         = "serial_b";
                                         embedded_metadata_height = VC_MIPI_METADATA_H;
                                         readout_orientation      = "0";
@@ -205,8 +206,8 @@
                                         // you have to adjust this settings. 
                                         active_l                 = "0";
                                         active_t                 = "0";
-                                        active_w                 = "0";
-                                        active_h                 = "0";
+                                        active_w                 = "2464";
+                                        active_h                 = "2064";
                                         mode_type                = "bayer";
                                         pixel_phase              = "rggb";
                                         csi_pixel_bit_depth      = "10";
@@ -224,9 +225,9 @@
                                         // For applications like argus_camera, there should 
                                         // be a minimal frame rate greater than zero!
                                         min_framerate            = "100";       // mHz
-                                        max_framerate            = "60000";     // mHz
+                                        max_framerate            = "41300";     // mHz
                                         step_framerate           = "100";       // mHz
-                                        default_framerate        = "60000";     // mHz
+                                        default_framerate        = "41300";     // mHz
                                         // ----------------------------------------------------
 
                                         gain_factor              = "1000";
@@ -240,7 +241,113 @@
                                         phy_mode                 = "DPHY";
                                         discontinuous_clk        = "no";
                                         mclk_khz                 = "24000";
-                                        pix_clk_hz               = PIX_CLK_HZ;
+                                        pix_clk_hz               = "237600000";
+                                        mclk_multiplier          = "0.0";		// deprecated
+                                        cil_settletime           = "0";
+                                        dpcm_enable              = "false";
+                                };
+
+                                mode1 {
+                                        num_lanes                = NUM_LANES_2;
+                                        tegra_sinterface         = "serial_b";
+                                        embedded_metadata_height = VC_MIPI_METADATA_H;
+                                        readout_orientation      = "0";
+                                        lane_polarity            = "6";
+
+                                        // ----------------------------------------------------
+                                        // If you want to use GStreamer with nvarguscamerasrc
+                                        // you have to adjust this settings. 
+                                        active_l                 = "0";
+                                        active_t                 = "0";
+                                        active_w                 = "2464";
+                                        active_h                 = "2064";
+                                        mode_type                = "bayer";
+                                        pixel_phase              = "rggb";
+                                        csi_pixel_bit_depth      = "12";
+
+                                        min_gain_val             = "0";         // mdB
+                                        max_gain_val             = "48000";     // mdB
+                                        step_gain_val            = "100";       // mdB
+                                        default_gain             = "0";         // mdB
+
+                                        min_exp_time             = "1";         // us
+                                        max_exp_time             = "1000000";   // us
+                                        step_exp_time            = "1";         // us
+                                        default_exp_time         = "10000";     // us
+
+                                        // For applications like argus_camera, there should 
+                                        // be a minimal frame rate greater than zero!
+                                        min_framerate            = "100";       // mHz
+                                        max_framerate            = "34600";     // mHz
+                                        step_framerate           = "100";       // mHz
+                                        default_framerate        = "34600";     // mHz
+                                        // ----------------------------------------------------
+
+                                        gain_factor              = "1000";
+                                        exposure_factor          = "1000000";
+                                        framerate_factor         = "1000";
+                                        inherent_gain            = "1";
+                                        min_hdr_ratio            = "1";
+                                        max_hdr_ratio            = "1";
+
+                                        line_length              = "0";
+                                        phy_mode                 = "DPHY";
+                                        discontinuous_clk        = "no";
+                                        mclk_khz                 = "24000";
+                                        pix_clk_hz               = "198000000";
+                                        mclk_multiplier          = "0.0";		// deprecated
+                                        cil_settletime           = "0";
+                                        dpcm_enable              = "false";
+                                };
+
+                                mode2 {
+                                        num_lanes                = NUM_LANES_2;
+                                        tegra_sinterface         = "serial_b";
+                                        embedded_metadata_height = VC_MIPI_METADATA_H;
+                                        readout_orientation      = "0";
+                                        lane_polarity            = "6";
+
+                                        // ----------------------------------------------------
+                                        // If you want to use GStreamer with nvarguscamerasrc
+                                        // you have to adjust this settings. 
+                                        active_l                 = "0";
+                                        active_t                 = "0";
+                                        active_w                 = "2464";
+                                        active_h                 = "2064";
+                                        mode_type                = "bayer";
+                                        pixel_phase              = "rggb";
+                                        csi_pixel_bit_depth      = "8";
+
+                                        min_gain_val             = "0";         // mdB
+                                        max_gain_val             = "48000";     // mdB
+                                        step_gain_val            = "100";       // mdB
+                                        default_gain             = "0";         // mdB
+
+                                        min_exp_time             = "1";         // us
+                                        max_exp_time             = "1000000";   // us
+                                        step_exp_time            = "1";         // us
+                                        default_exp_time         = "10000";     // us
+
+                                        // For applications like argus_camera, there should 
+                                        // be a minimal frame rate greater than zero!
+                                        min_framerate            = "100";       // mHz
+                                        max_framerate            = "49800";     // mHz
+                                        step_framerate           = "100";       // mHz
+                                        default_framerate        = "49800";     // mHz
+                                        // ----------------------------------------------------
+
+                                        gain_factor              = "1000";
+                                        exposure_factor          = "1000000";
+                                        framerate_factor         = "1000";
+                                        inherent_gain            = "1";
+                                        min_hdr_ratio            = "1";
+                                        max_hdr_ratio            = "1";
+
+                                        line_length              = "0";
+                                        phy_mode                 = "DPHY";
+                                        discontinuous_clk        = "no";
+                                        mclk_khz                 = "24000";
+                                        pix_clk_hz               = "297000000";
                                         mclk_multiplier          = "0.0";		// deprecated
                                         cil_settletime           = "0";
                                         dpcm_enable              = "false";
@@ -253,7 +360,7 @@
                                                 reg = <0>;
                                                 vc_mipi_out0: endpoint {
                                                         port-index = <1>;
-                                                        bus-width = <BUS_WIDTH>;
+                                                        bus-width = <BUS_WIDTH_2>;
                                                         remote-endpoint = <&vc_csi_in0>;
                                                 };
                                         };
@@ -283,8 +390,8 @@
                                 // ----------------------------------------------------
                                 // If you want to use GStreamer with nvarguscamerasrc
                                 // you have to adjust this settings
-                                physical_w              = "1.000";
-                                physical_h              = "1.000";
+                                physical_w              = "6.752";
+                                physical_h              = "5.655";
                                 // ----------------------------------------------------
 
                                 // This node is needed by the Tegra framework.
@@ -302,8 +409,8 @@
                                         // you have to adjust this settings. 
                                         active_l                 = "0";
                                         active_t                 = "0";
-                                        active_w                 = "0";
-                                        active_h                 = "0";
+                                        active_w                 = "2464";
+                                        active_h                 = "2064";
                                         mode_type                = "bayer";
                                         pixel_phase              = "rggb";
                                         csi_pixel_bit_depth      = "10";
@@ -321,9 +428,9 @@
                                         // For applications like argus_camera, there should 
                                         // be a minimal frame rate greater than zero!
                                         min_framerate            = "100";       // mHz
-                                        max_framerate            = "60000";     // mHz
+                                        max_framerate            = "78800";     // mHz
                                         step_framerate           = "100";       // mHz
-                                        default_framerate        = "60000";     // mHz
+                                        default_framerate        = "78800";     // mHz
                                         // ----------------------------------------------------
 
                                         gain_factor              = "1000";
@@ -337,7 +444,113 @@
                                         phy_mode                 = "DPHY";
                                         discontinuous_clk        = "no";
                                         mclk_khz                 = "24000";
-                                        pix_clk_hz               = PIX_CLK_HZ;
+                                        pix_clk_hz               = "475200000";
+                                        mclk_multiplier          = "0.0";		// deprecated
+                                        cil_settletime           = "0";
+                                        dpcm_enable              = "false";
+                                };
+
+                                mode1 {
+                                        num_lanes                = NUM_LANES;
+                                        tegra_sinterface         = "serial_c";
+                                        embedded_metadata_height = VC_MIPI_METADATA_H;
+                                        readout_orientation      = "0";
+                                        lane_polarity            = "0";
+
+                                        // ----------------------------------------------------
+                                        // If you want to use GStreamer with nvarguscamerasrc
+                                        // you have to adjust this settings. 
+                                        active_l                 = "0";
+                                        active_t                 = "0";
+                                        active_w                 = "2464";
+                                        active_h                 = "2064";
+                                        mode_type                = "bayer";
+                                        pixel_phase              = "rggb";
+                                        csi_pixel_bit_depth      = "12";
+
+                                        min_gain_val             = "0";         // mdB
+                                        max_gain_val             = "48000";     // mdB
+                                        step_gain_val            = "100";       // mdB
+                                        default_gain             = "0";         // mdB
+
+                                        min_exp_time             = "1";         // us
+                                        max_exp_time             = "1000000";   // us
+                                        step_exp_time            = "1";         // us
+                                        default_exp_time         = "10000";     // us
+
+                                        // For applications like argus_camera, there should 
+                                        // be a minimal frame rate greater than zero!
+                                        min_framerate            = "100";       // mHz
+                                        max_framerate            = "66700";     // mHz
+                                        step_framerate           = "100";       // mHz
+                                        default_framerate        = "66700";     // mHz
+                                        // ----------------------------------------------------
+
+                                        gain_factor              = "1000";
+                                        exposure_factor          = "1000000";
+                                        framerate_factor         = "1000";
+                                        inherent_gain            = "1";
+                                        min_hdr_ratio            = "1";
+                                        max_hdr_ratio            = "1";
+
+                                        line_length              = "0";
+                                        phy_mode                 = "DPHY";
+                                        discontinuous_clk        = "no";
+                                        mclk_khz                 = "24000";
+                                        pix_clk_hz               = "396000000";
+                                        mclk_multiplier          = "0.0";		// deprecated
+                                        cil_settletime           = "0";
+                                        dpcm_enable              = "false";
+                                };
+
+                                mode2 {
+                                        num_lanes                = NUM_LANES;
+                                        tegra_sinterface         = "serial_c";
+                                        embedded_metadata_height = VC_MIPI_METADATA_H;
+                                        readout_orientation      = "0";
+                                        lane_polarity            = "0";
+
+                                        // ----------------------------------------------------
+                                        // If you want to use GStreamer with nvarguscamerasrc
+                                        // you have to adjust this settings. 
+                                        active_l                 = "0";
+                                        active_t                 = "0";
+                                        active_w                 = "2464";
+                                        active_h                 = "2064";
+                                        mode_type                = "bayer";
+                                        pixel_phase              = "rggb";
+                                        csi_pixel_bit_depth      = "8";
+
+                                        min_gain_val             = "0";         // mdB
+                                        max_gain_val             = "48000";     // mdB
+                                        step_gain_val            = "100";       // mdB
+                                        default_gain             = "0";         // mdB
+
+                                        min_exp_time             = "1";         // us
+                                        max_exp_time             = "1000000";   // us
+                                        step_exp_time            = "1";         // us
+                                        default_exp_time         = "10000";     // us
+
+                                        // For applications like argus_camera, there should 
+                                        // be a minimal frame rate greater than zero!
+                                        min_framerate            = "100";       // mHz
+                                        max_framerate            = "96200";     // mHz
+                                        step_framerate           = "100";       // mHz
+                                        default_framerate        = "96200";     // mHz
+                                        // ----------------------------------------------------
+
+                                        gain_factor              = "1000";
+                                        exposure_factor          = "1000000";
+                                        framerate_factor         = "1000";
+                                        inherent_gain            = "1";
+                                        min_hdr_ratio            = "1";
+                                        max_hdr_ratio            = "1";
+
+                                        line_length              = "0";
+                                        phy_mode                 = "DPHY";
+                                        discontinuous_clk        = "no";
+                                        mclk_khz                 = "24000";
+                                        pix_clk_hz               = "594000000";
                                         mclk_multiplier          = "0.0";		// deprecated
                                         cil_settletime           = "0";
                                         dpcm_enable              = "false";

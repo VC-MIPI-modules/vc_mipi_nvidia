@@ -1,0 +1,25 @@
+From 0315ee7c198593445db60ca2e31222229519e03a Mon Sep 17 00:00:00 2001
+From: "/setup.sh" <support@vision-components.com>
+Date: Tue, 1 Dec 2026 17:43:40 +0100
+Subject: [PATCH] Reduced TEGRA_MIN_HEIGHT to 4 lines.
+
+---
+ kernel/nvidia/include/media/tegra_camera_core.h | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/kernel/nvidia/include/media/tegra_camera_core.h b/kernel/nvidia/include/media/tegra_camera_core.h
+index 788cf77..1f4d8bb 100644
+--- a/kernel/nvidia/include/media/tegra_camera_core.h
++++ b/kernel/nvidia/include/media/tegra_camera_core.h
+@@ -18,7 +18,7 @@
+ /* Minimum and maximum width and height common to Tegra video input device. */
+ #define TEGRA_MIN_WIDTH		32U
+ #define TEGRA_MAX_WIDTH		32768U
+-#define TEGRA_MIN_HEIGHT	32U
++#define TEGRA_MIN_HEIGHT	4U
+ #define TEGRA_MAX_HEIGHT	32768U
+ /* Width alignment */
+ #define TEGRA_WIDTH_ALIGNMENT	1
+-- 
+2.34.1
+

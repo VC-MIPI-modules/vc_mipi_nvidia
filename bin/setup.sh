@@ -225,7 +225,7 @@ create_target_user() {
         echo "Create target user ..."
         cd $BSP_DIR/Linux_for_Tegra
         case $VC_MIPI_BSP in
-        32.7.5|35.3.1|35.4.1|35.6.0|36.4.3|36.4.4|36.5.0|39.2.1)
+        32.7.5|35.3.1|35.4.1|35.6.0|35.6.5|36.4.3|36.4.4|36.5.0|39.2.1)
 
                 sudo ./tools/l4t_create_default_user.sh --username ${TARGET_USER} --password ${TARGET_PW} \
                         --hostname nvidia --autologin --accept-license
